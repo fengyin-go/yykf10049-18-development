@@ -9,6 +9,15 @@
         <button class="btn primary" data-testid="open-create" type="button" @click="openCreate">
           登记{{ meta.entity }}
         </button>
+        <button
+          v-if="meta.key === 'blind'"
+          class="btn primary"
+          data-testid="open-submission-sheet"
+          type="button"
+          @click="scrollToSubmission"
+        >
+          送检顺位单（盲样＋平行样合并导出）
+        </button>
         <button class="btn" data-testid="export" type="button" @click="exportRows">
           导出{{ meta.name }}清单
         </button>
@@ -70,6 +79,8 @@
       </tbody>
     </table></div>
 
+    <SubmissionSheetPanel v-if="meta.key === 'blind'" />
+
     <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">
       <form class="modal" @submit.prevent="submitCreate">
         <h3>登记{{ meta.entity }}</h3>
@@ -103,6 +114,7 @@ import {
   moduleMeta,
   runAction as applyAction,
 } from '@/api/local-service'
+import SubmissionSheetPanel from '@/components/SubmissionSheetPanel.vue'
 import type { EntryRow } from '@/data/types'
 
 const props = defineProps<{ moduleKey: string }>()
@@ -142,6 +154,12 @@ async function exportRows() {
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '导出失败'
   }
+}
+
+function scrollToSubmission() {
+  document
+    .querySelector('[data-testid="submission-panel"]')
+    ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 function openCreate() {

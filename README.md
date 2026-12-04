@@ -72,3 +72,38 @@ npm run build
 - 状态流转由 `local-service.ts` 统一落盘，模块级字段校验和动作规则在
   `frontend/src/domain/<模块>.ts`，共享页面不写业务判断。
 - 想回到初始数据：清掉浏览器里 `field-sampler:entries` 这一项，或调用 `resetModule(模块)`。
+
+## 送检顺位单（盲样插入扩展）
+
+盲样插入模块在通用台账之外，新增了「盲样 + 平行样合并送检」的送检顺位单能力，
+入口在 `/blind` 页面内嵌面板与独立路由 `/submission`（左侧导航「送检顺位单」）。
+
+- 领域逻辑：`frontend/src/domain/submission.ts`（B30 场景播种、版本快照、
+  核销占用校验、安全导出投影、批次待办汇总）。
+- 持久化：`frontend/src/data/submission-store.ts`，独立 localStorage 键
+  `field-sampler:submission-state:v1`，与通用记录 `field-sampler:entries` 分开。
+- 服务与并发：`frontend/src/api/submission-service.ts`，写动作经同 realm 串行队列
+  + 同源 Web Locks 跨标签页互斥；`frontend/src/api/submission-bridge.ts` 把
+  `window.__SUBMISSION__` 挂到页面，供仓外验收脚本驱动。
+- 界面：`frontend/src/components/SubmissionSheetPanel.vue`，由
+  `WorkbenchView.vue` 在 `blind` 模块内嵌，并由 `frontend/src/views/SubmissionView.vue` 独立承载。
+
+验收主线数据为批次 **B30**：每版四行顺位，第 1、3、4 位是平行样（带平行瓶序号
+`PB-B30-1/3/4` 与指派实体瓶），第 2 位是盲样，对外只给不透明送检编码 `SJ-B30-02`。
+种子含两版文件：`B30-V1`（旧版，第 3 位指派实体 `BTL-B30-03A`）与
+`B30-V2`（第 3 瓶更正版，改派另一只实体 `BTL-B30-03B`）。
+
+关键规则：
+
+1. 导出的送检文件（CSV）只含 `送检批次/单据版本/版本说明/顺位/送检编码/平行瓶序号/
+   分瓶指派瓶号/核销签发号/签发时间`，**不带标准值、内部盲样编号等可逆推出盲样身份的明文**；
+   导出是只读投影，不生成签发号。
+2. 同一批同一版同一顺位只允许占用一次：核销签发产生不可变签发记录
+   （号段形如 `QF-B30-V1-S01-0001`），并发或重复提交只有一次成功，后到者收到
+   `ALREADY_ISSUED` 回执。
+3. 更正分瓶指派生成不可变新版本（如 `B30-V3`），旧版文件与旧签发记录原样保留；
+   已签发瓶永远按实际签发版本追溯，重导只回显既有签发号，不重发、不挪用旧号。
+4. 签发结果实时汇总到盲样页「盲样批次待办 · B30」与「签发追溯」表，按顺位列出
+   实际版本、实体瓶号与签发号，可分别核对旧版 1 号与新版 3 号。
+5. 面板上的「恢复 B30 场景」或 `window.__SUBMISSION__.reset()` 可回到初始两版、清空签发记录。
+
